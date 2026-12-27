@@ -1,5 +1,5 @@
 # Windows disk space checker
-
+Explanation/Intent of repo:
 A read-only PowerShell script for spotting local drives that are running low on space. It shows free space in GiB and as a percentage of capacity. The starter flags drives below 15% free as `LOW`.
 
 ## Run it
