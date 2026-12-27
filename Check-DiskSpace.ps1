@@ -21,12 +21,13 @@ foreach ($disk in $disks) {
 
     $freePercent = 100.0 * $disk.FreeSpace / $disk.Size
 
-    # TODO: Add a CRITICAL status below 5% free.
-    if ($freePercent -lt 15) {
-        $status = 'LOW'
-    } else {
-        $status = 'OK'
-    }
+    if ($freePercent -lt 5) {
+    $status = 'CRITICAL'
+} elseif ($freePercent -lt 15) {
+    $status = 'LOW'
+} else {
+    $status = 'OK'
+}
 
     [pscustomobject]@{
         Drive       = $disk.DeviceID
