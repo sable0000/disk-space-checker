@@ -17,7 +17,7 @@ To check the fixed drives on your Windows PC, run it without the switch.
 ```powershell
 .\Check-DiskSpace.ps1
 ```
-
+## May need to perform removal of MOTW to execute 
 ## First feature
 
 Add a `CRITICAL` status for drives with less than 5% free. Find the `TODO` in the script, edit the condition, then run the demo again. Compare the four results with the last column.
