@@ -4,7 +4,7 @@ A read-only PowerShell script for spotting local drives that are running low on 
 
 ## Run it
 
-Open the folder containing the script in File Explorer. Type `powershell` in the address bar and press Enter.
+Open the folder containing the script in File Explorer. Press **Alt + D**, type `powershell.exe` in the address bar, and press Enter.
 
 Try the four sample drives first.
 
@@ -17,70 +17,70 @@ To check the fixed drives on your Windows PC, run it without the switch.
 ```powershell
 .\Check-DiskSpace.ps1
 ```
-## Troubleshooting — Script Is Not Digitally Signed
 
-When attempting to execute the script, you may encounter the following error:
+## How the script measures disk space
 
-> Check-DiskSpace.ps1 is not digitally signed. You cannot run this script on the current system.
+Without `-Demo`, the script uses [Get-CimInstance](https://learn.microsoft.com/en-us/powershell/module/cimcmdlets/get-ciminstance?view=powershell-5.1) to read the current capacity of each logical drive. The [Win32_LogicalDisk](https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-logicaldisk) filter `DriveType = 3` selects local fixed drives. Seeing only `C:` is normal if it is your only fixed drive.
 
-### Why this happens
+To inspect the drive letters and raw byte counts, run this read-only query in PowerShell.
 
-Windows may apply a Mark of the Web (MOTW) to files downloaded from the internet. PowerShell's `RemoteSigned` execution policy can prevent unsigned downloaded scripts from executing.
+```powershell
+Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType = 3' |
+    Select-Object DeviceID, FreeSpace, Size
+```
 
-### Step 1 — Identify the execution policy
+### Units and calculations
+
+`FreeGiB` uses **gibibytes (GiB)**, the binary unit defined by [IEC 80000-13](https://webstore.iec.ch/en/publication/87379). One GiB is 1,073,741,824 bytes. A [decimal gigabyte (GB)](https://physics.nist.gov/cuu/Units/binary.html) is 1,000,000,000 bytes. In PowerShell, [the literal `1GB`](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_numeric_literals?view=powershell-5.1) equals one GiB.
+
+| Column | How the script calculates it |
+| --- | --- |
+| `Drive` | Reads the drive letter from `DeviceID`. |
+| `FreeGiB` | Divides `FreeSpace` by 1,073,741,824. |
+| `FreePercent` | Calculates `100 × FreeSpace / Size` using the original byte counts. |
+| `Status` | Compares the free percentage against the thresholds below before rounding. |
+
+### How to read the status
+
+The project uses 15% free as an early warning and reserves 5% for the optional critical alert. These are project choices. The IEC standard defines the units. The script evaluates remaining capacity only and does not test hardware health or predict drive failure.
+
+| Free space | Starter script | With the optional critical alert |
+| --- | --- | --- |
+| 15% or more | `OK` | `OK` |
+| At least 5% but below 15% | `LOW` | `LOW` |
+| Below 5% | `LOW` | `CRITICAL` |
+
+For example, 20 GiB free on a 100 GiB drive is 20% (`OK`). The same 20 GiB free on a 200 GiB drive is 10% (`LOW`). Check `FreeGiB` when deciding whether a specific file or update will fit.
+
+The script rounds the displayed numbers to two decimal places. A drive with 14.999% free can display 15% and still show `LOW`.
+
+## Troubleshooting — Script is not digitally signed
+
+If PowerShell reports that the script is unsigned, check which execution policy applies.
 
 ```powershell
 Get-ExecutionPolicy
 Get-ExecutionPolicy -List
 ```
 
-If the effective execution policy is `RemoteSigned`, continue to the next step.
-
-### Step 2 — Verify the download marker
+If the effective policy is `RemoteSigned`, check whether Windows marked the script as an internet download. Review the script in Notepad before deciding whether to trust it.
 
 ```powershell
 Get-Item .\Check-DiskSpace.ps1 -Stream *
-```
-
-Look for `Zone.Identifier` in the output. This alternate data stream contains information about the file's origin.
-
-### Step 3 — Review the script
-
-```powershell
 notepad.exe .\Check-DiskSpace.ps1
 ```
 
-Review the contents and verify that you trust the script before proceeding.
-
-### Step 4 — Unblock the script
-
-If the download marker is present and you are authorized to unblock the file, execute:
+Look for `Zone.Identifier` in the list of streams. If you see it and have verified the script and its source, you can remove the download marker from this file on a PC where you have permission to do so. On managed devices, follow your organization's approval process.
 
 ```powershell
-Unblock-File .\Check-DiskSpace.ps1
+Unblock-File -LiteralPath .\Check-DiskSpace.ps1
 ```
 
-This removes the Mark of the Web from the individual script while preserving the existing PowerShell execution policy.
-
-No output is expected upon successful execution.
-
-### Step 5 — Verify functionality
+This leaves the execution policy in place. The command normally finishes without printing anything. Run the demo again to verify that the script starts.
 
 ```powershell
 .\Check-DiskSpace.ps1 -Demo
 ```
-
-The simulated disk space report should now appear.
-
-> **Security Note:** Administrator privileges are generally unnecessary. If execution is restricted by organizational policy, follow your organization's approved procedures.
-
-### Technical Concepts Covered
-
-- PowerShell execution policies
-- Mark of the Web (MOTW)
-- NTFS alternate data streams
-- Digital signatures
-- Script execution troubleshooting
 
 ## First feature
 
